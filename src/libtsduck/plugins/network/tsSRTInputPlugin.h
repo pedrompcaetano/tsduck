@@ -2,6 +2,7 @@
 //
 // TSDuck - The MPEG Transport Stream Toolkit
 // Copyright (c) 2020-2026, Lola Delannoy
+// Copyright (c) 2026, Pedro Caetano
 // BSD-2-Clause license, see LICENSE.txt file or https://tsduck.io/license
 //
 //----------------------------------------------------------------------------
@@ -14,6 +15,8 @@
 #pragma once
 #include "tsAbstractDatagramInputPlugin.h"
 #include "tsSRTSocket.h"
+#include "tsInfluxArgs.h"
+#include "tsInfluxSender.h"
 
 namespace ts {
     //!
@@ -37,6 +40,18 @@ namespace ts {
     private:
         bool             _multiple = false;    // Accept multiple (sequential) connections.
         cn::milliseconds _restart_delay {};    // If _multiple, wait before reconnecting.
-        SRTSocket        _sock {this};         // Incoming SRT socket.
+
+        // InfluxDB export of SRT connection statistics.
+        // These members must be declared before _sock: members are destroyed in reverse
+        // order of declaration and the destruction of _sock calls close() which may
+        // invoke the statistics callback and send through _influx_server.
+        bool         _influx_stats = false;    // Send SRT connection statistics to InfluxDB.
+        InfluxArgs   _influx_args {true, false};
+        InfluxSender _influx_server {this};
+        bool         _reconnecting = false;    // Internal reconnect: keep _influx_server alive.
+        SRTSocket    _sock {this};             // Incoming SRT socket.
+
+        // Build and send one InfluxDB request from a snapshot of socket statistics.
+        void sendInfluxStats(const SRTSocketStats& stats);
     };
 }
