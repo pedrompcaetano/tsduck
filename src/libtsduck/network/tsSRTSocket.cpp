@@ -2,6 +2,7 @@
 //
 // TSDuck - The MPEG Transport Stream Toolkit
 // Copyright (c) 2020-2026, Lola Delannoy
+// Copyright (c) 2026, Pedro Caetano
 // BSD-2-Clause license, see LICENSE.txt file or https://tsduck.io/license
 //
 //----------------------------------------------------------------------------
@@ -839,6 +840,132 @@ bool ts::SRTSocket::reportStatistics(SRTStatMode mode)
             report().error(u"error during srt_bstats: %s", ::srt_getlasterror_str());
         }
         return false;
+    }
+
+    // Invoke the application callback if set.
+    // Note: srt_bstats() must be invoked only once per interval because the interval
+    // counters are reset when 'clear' is non-zero. All consumers (log, JSON lines,
+    // application callback) share this single invocation.
+    if (_stats_callback) {
+        SRTSocketStats snap;
+
+        // Receive statistics, total since socket open.
+        snap.receive_total.elapsed_ms = stats.msTimeStamp;
+        snap.receive_total.bytes = stats.byteRecvTotal;
+        snap.receive_total.packets = stats.pktRecvTotal;
+        snap.receive_total.lost_packets = stats.pktRcvLossTotal;
+        snap.receive_total.dropped_packets = stats.pktRcvDropTotal;
+        snap.receive_total.sent_ack_packets = stats.pktSentACKTotal;
+        snap.receive_total.sent_nak_packets = stats.pktSentNAKTotal;
+        snap.receive_total.undecrypted_packets = stats.pktRcvUndecryptTotal;
+        snap.receive_total.loss_bytes = stats.byteRcvLossTotal;
+        snap.receive_total.drop_bytes = stats.byteRcvDropTotal;
+        snap.receive_total.undecrypted_bytes = stats.byteRcvUndecryptTotal;
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 0)
+        snap.receive_total.filter_extra_packets = stats.pktRcvFilterExtraTotal;
+        snap.receive_total.filter_recovered_packets = stats.pktRcvFilterSupplyTotal;
+        snap.receive_total.filter_not_recovered_packets = stats.pktRcvFilterLossTotal;
+#endif
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 2)
+        snap.receive_total.unique_packets = stats.pktRecvUniqueTotal;
+        snap.receive_total.unique_bytes = stats.byteRecvUniqueTotal;
+#endif
+
+        // Receive statistics, for the last interval.
+        snap.receive_interval.rate_mbps = stats.mbpsRecvRate;
+        snap.receive_interval.bytes = stats.byteRecv;
+        snap.receive_interval.packets = stats.pktRecv;
+        snap.receive_interval.lost_packets = stats.pktRcvLoss;
+        snap.receive_interval.dropped_packets = stats.pktRcvDrop;
+        snap.receive_interval.retransmitted_packets = stats.pktRcvRetrans;
+        snap.receive_interval.sent_ack_packets = stats.pktSentACK;
+        snap.receive_interval.sent_nak_packets = stats.pktSentNAK;
+        snap.receive_interval.reorder_distance_packets = stats.pktReorderDistance;
+        snap.receive_interval.ignored_late_packets = stats.pktRcvBelated;
+        snap.receive_interval.undecrypted_packets = stats.pktRcvUndecrypt;
+        snap.receive_interval.loss_bytes = stats.byteRcvLoss;
+        snap.receive_interval.drop_bytes = stats.byteRcvDrop;
+        snap.receive_interval.undecrypted_bytes = stats.byteRcvUndecrypt;
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 0)
+        snap.receive_interval.filter_extra_packets = stats.pktRcvFilterExtra;
+        snap.receive_interval.filter_recovered_packets = stats.pktRcvFilterSupply;
+        snap.receive_interval.filter_not_recovered_packets = stats.pktRcvFilterLoss;
+#endif
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 2)
+        snap.receive_interval.unique_packets = stats.pktRecvUnique;
+        snap.receive_interval.unique_bytes = stats.byteRecvUnique;
+#endif
+
+        // Instantaneous receive statistics.
+        snap.receive_instant.delivery_delay_ms = stats.msRcvTsbPdDelay;
+        snap.receive_instant.avail_buffer_bytes = stats.byteAvailRcvBuf;
+        snap.receive_instant.buffer_ack_packets = stats.pktRcvBuf;
+        snap.receive_instant.buffer_ack_bytes = stats.byteRcvBuf;
+        snap.receive_instant.buffer_ack_ms = stats.msRcvBuf;
+        snap.receive_instant.avg_belated_ms = stats.pktRcvAvgBelatedTime;
+        snap.receive_instant.mss_bytes = stats.byteMSS;
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 1)
+        snap.receive_instant.reorder_tolerance_packets = stats.pktReorderTolerance;
+#endif
+
+        // Send statistics, total since socket open.
+        snap.send_total.elapsed_ms = stats.msTimeStamp;
+        snap.send_total.bytes = stats.byteSentTotal;
+        snap.send_total.packets = stats.pktSentTotal;
+        snap.send_total.retransmit_packets = stats.pktRetransTotal;
+        snap.send_total.lost_packets = stats.pktSndLossTotal;
+        snap.send_total.dropped_packets = stats.pktSndDropTotal;
+        snap.send_total.received_ack_packets = stats.pktRecvACKTotal;
+        snap.send_total.received_nak_packets = stats.pktRecvNAKTotal;
+        snap.send_total.send_duration_us = stats.usSndDurationTotal;
+        snap.send_total.retransmit_bytes = stats.byteRetransTotal;
+        snap.send_total.drop_bytes = stats.byteSndDropTotal;
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 0)
+        snap.send_total.filter_extra_packets = stats.pktSndFilterExtraTotal;
+#endif
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 2)
+        snap.send_total.unique_packets = stats.pktSentUniqueTotal;
+        snap.send_total.unique_bytes = stats.byteSentUniqueTotal;
+#endif
+
+        // Send statistics, for the last interval.
+        snap.send_interval.bytes = stats.byteSent;
+        snap.send_interval.packets = stats.pktSent;
+        snap.send_interval.retransmit_packets = stats.pktRetrans;
+        snap.send_interval.lost_packets = stats.pktSndLoss;
+        snap.send_interval.dropped_packets = stats.pktSndDrop;
+        snap.send_interval.received_ack_packets = stats.pktRecvACK;
+        snap.send_interval.received_nak_packets = stats.pktRecvNAK;
+        snap.send_interval.rate_mbps = stats.mbpsSendRate;
+        snap.send_interval.send_duration_us = stats.usSndDuration;
+        snap.send_interval.drop_bytes = stats.byteSndDrop;
+        snap.send_interval.retransmit_bytes = stats.byteRetrans;
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 0)
+        snap.send_interval.filter_extra_packets = stats.pktSndFilterExtra;
+#endif
+#if defined(SRT_VERSION_VALUE) && SRT_VERSION_VALUE >= SRT_MAKE_VERSION(1, 4, 2)
+        snap.send_interval.unique_packets = stats.pktSentUnique;
+        snap.send_interval.unique_bytes = stats.byteSentUnique;
+#endif
+
+        // Instantaneous send statistics.
+        snap.send_instant.delivery_delay_ms = stats.msSndTsbPdDelay;
+        snap.send_instant.send_period_us = stats.usPktSndPeriod;
+        snap.send_instant.flow_window_packets = stats.pktFlowWindow;
+        snap.send_instant.congestion_window_packets = stats.pktCongestionWindow;
+        snap.send_instant.in_flight_packets = stats.pktFlightSize;
+        snap.send_instant.estimated_link_bandwidth_mbps = stats.mbpsBandwidth;
+        snap.send_instant.avail_buffer_bytes = stats.byteAvailSndBuf;
+        snap.send_instant.max_bandwidth_mbps = stats.mbpsMaxBW;
+        snap.send_instant.mss_bytes = stats.byteMSS;
+        snap.send_instant.snd_buffer_packets = stats.pktSndBuf;
+        snap.send_instant.snd_buffer_bytes = stats.byteSndBuf;
+        snap.send_instant.snd_buffer_ms = stats.msSndBuf;
+
+        // Global instant statistics.
+        snap.rtt_ms = stats.msRTT;
+
+        _stats_callback(snap);
     }
 
     // Build a statistics message.
