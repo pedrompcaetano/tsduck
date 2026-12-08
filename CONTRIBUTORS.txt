@@ -3,6 +3,7 @@ The following people are contributing or have contributed to TSDuck:
 George Adams
 Moritz Barsnick
 Tijmen Brommet
+Pedro Caetano
 Richie Chang
 Amos Cheung
 Ruben Chiavone

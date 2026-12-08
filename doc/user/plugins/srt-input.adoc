@@ -81,6 +81,16 @@ By default, the real-time input bitrate is never evaluated and
 the input bitrate is evaluated from the PCR in the input packets.
 
 [.opt]
+*--influx-stats*
+
+[.optdoc]
+Periodically send SRT connection statistics (round-trip time, packet loss,
+buffers, etc.) to an InfluxDB server, as specified in the `--influx-*` options below.
+Statistics are sent for each `--statistics-interval` (default: 10 seconds when this
+option is used without `--statistics-interval`) and when the connection closes.
+Sending to an InfluxDB server can be used in monitoring or alerting systems, such as Grafana.
+
+[.opt]
 *-m* +
 *--multiple*
 
@@ -126,4 +136,46 @@ The possible timestamp sources are:
 The default is `rtp-srt-tsp`.
 
 include::{docdir}/opt/group-srt.adoc[tags=!*]
+
+[.usage]
+InfluxDB information
+
+With option `--influx-stats`, one message is sent to InfluxDB for each statistics
+interval and when the connection closes.
+Each message contains lines for the following entries:
+
+[.compact-list]
+* Measurement `srt`, always tagged with:
+** Tag `scope`: One of `receive` or `global`. Since this is an input plugin,
+   the plugin is always a receiver and send-side counters are not reported.
+** Tag `type`: One of `total` (cumulative counters since the connection was opened),
+   `interval` (counters for the last interval) or `instant` (instantaneous values).
+* Additional tags can be added to all lines using `--influx-tag`, e.g. `--influx-tag node=paris`.
+* Fields per entry, with snake-case names mirroring the JSON output of `--json-line`:
+** `scope=receive`, `type=total`: `elapsed_ms`, `bytes`, `packets`, `lost_packets`,
+   `dropped_packets`, `sent_ack_packets`, `sent_nak_packets`, `undecrypted_packets`,
+   `loss_bytes`, `drop_bytes`, `undecrypted_bytes`, `filter_extra_packets`,
+   `filter_recovered_packets`, `filter_not_recovered_packets`, `unique_packets`, `unique_bytes`.
+** `scope=receive`, `type=interval`: `rate_mbps`, `bytes`, `packets`, `lost_packets`,
+   `dropped_packets`, `retransmitted_packets`, `sent_ack_packets`, `sent_nak_packets`,
+   `reorder_distance_packets`, `ignored_late_packets`, `undecrypted_packets`, `loss_bytes`,
+   `drop_bytes`, `undecrypted_bytes`, `filter_extra_packets`, `filter_recovered_packets`,
+   `filter_not_recovered_packets`, `unique_packets`, `unique_bytes`.
+** `scope=receive`, `type=instant`: `delivery_delay_ms`, `avail_buffer_bytes`,
+   `buffer_ack_packets`, `buffer_ack_bytes`, `buffer_ack_ms`, `avg_belated_ms`,
+   `mss_bytes`, `reorder_tolerance_packets`.
+** `scope=global`, `type=instant`: `rtt_ms`.
+
+Sample lines:
+
+[source,text]
+----
+srt,scope=receive,type=total elapsed_ms=60021,bytes=15622468,... 1701234567890000000
+srt,scope=receive,type=interval rate_mbps=20.796094,bytes=1556104,... 1701234567890000000
+srt,scope=receive,type=instant delivery_delay_ms=119,avail_buffer_bytes=1264,... 1701234567890000000
+srt,scope=global,type=instant rtt_ms=23.456000 1701234567890000000
+----
+
+include::{docdir}/opt/group-influx.adoc[tags=!*;prefix]
+
 include::{docdir}/opt/group-common-inputs.adoc[tags=!*]

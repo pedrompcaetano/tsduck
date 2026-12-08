@@ -2,6 +2,18 @@ TSDUCK CHANGE LOG AND RELEASE NOTES
 
 -------------------------------------------------------------------------------
 
+VERSION 3.46-XXXX (not yet released)
+
+[IMP] Improvements on existing commands and plugins:
+
+  * Input plugin "srt": new option --influx-stats sends SRT connection
+    statistics (round-trip time, packet loss, buffers, etc.) to an InfluxDB
+    server, using the standard --influx-* connection options. One line of
+    measurement "srt" is sent at each --statistics-interval (default: 10
+    seconds) and when the connection closes.
+
+-------------------------------------------------------------------------------
+
 VERSION 3.46-4987 (December 2026)
 
 [INC] Incompatibilities with previous versions:
